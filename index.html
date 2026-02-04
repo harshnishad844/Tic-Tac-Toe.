@@ -1,0 +1,303 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+
+<!-- 🔥 MOST IMPORTANT (missing tha) -->
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<title>Tic Tac Toe Game App</title>
+
+<style>
+body{
+  margin:0;
+  font-family: Arial, sans-serif;
+  background: linear-gradient(135deg,#667eea,#764ba2);
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  justify-content:center;
+  min-height:100vh;
+  color:white;
+  text-align:center;
+}
+
+h1,h2{ margin:10px; }
+
+button{
+  padding:12px 22px;
+  margin:10px;
+  border:none;
+  border-radius:20px;
+  cursor:pointer;
+  font-weight:bold;
+  font-size:16px;
+}
+
+#turnText{ margin:10px; font-size:18px; }
+
+/* 🔥 RESPONSIVE BOARD */
+.board{
+  display:grid;
+  grid-template-columns:repeat(3, minmax(90px, 120px));
+  gap:12px;
+  margin:20px 0;
+}
+
+.cell{
+  aspect-ratio:1/1;
+  background: rgba(255,255,255,0.2);
+  font-size:clamp(48px, 8vw, 72px);
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  cursor:pointer;
+  border-radius:15px;
+  transition:0.2s;
+}
+
+.cell.X{ color:#00e5ff; }
+.cell.O{ color:#ff4081; }
+
+.winScreen{
+  position:fixed;
+  inset:0;
+  background: rgba(0,0,0,0.85);
+  display:none;
+  flex-direction:column;
+  align-items:center;
+  justify-content:center;
+  z-index:10;
+}
+
+.winScreen h2{
+  font-size:clamp(28px, 6vw, 40px);
+  margin-bottom:20px;
+}
+
+#menuScreen,#pvcScreen,#gameScreen{
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+}
+
+#pvcScreen,#gameScreen{ display:none; }
+
+/* 🔥 WIN GLOW */
+@keyframes winGlow {
+  0% { box-shadow:0 0 5px #fff; transform:scale(1); }
+  50% { box-shadow:0 0 20px #fff; transform:scale(1.15); }
+  100% { box-shadow:0 0 5px #fff; transform:scale(1); }
+}
+
+.cell.win{
+  animation: winGlow 0.8s infinite;
+}
+</style>
+</head>
+
+<body>
+
+<div id="menuScreen">
+  <h1>❌ Tic Tac Toe ⭕</h1>
+  <button onclick="startGame('pvp')">👫 Player vs Player</button>
+  <button onclick="showPVCOptions()">🤖 Player vs Computer</button>
+  <button id="soundToggle" onclick="toggleSound()">🔊 Sound: ON</button>
+</div>
+
+<div id="pvcScreen">
+  <h2>Select Difficulty</h2>
+  <button onclick="startGame('easy')">Easy</button>
+  <button onclick="startGame('hard')">Hard</button>
+</div>
+
+<div id="gameScreen">
+  <p id="modeText"></p>
+  <p id="turnText">Turn: X</p>
+
+  <div class="board">
+    <div class="cell" data-i="0"></div>
+    <div class="cell" data-i="1"></div>
+    <div class="cell" data-i="2"></div>
+    <div class="cell" data-i="3"></div>
+    <div class="cell" data-i="4"></div>
+    <div class="cell" data-i="5"></div>
+    <div class="cell" data-i="6"></div>
+    <div class="cell" data-i="7"></div>
+    <div class="cell" data-i="8"></div>
+  </div>
+
+  <button onclick="backToMenu()">🔄 Back to Menu</button>
+</div>
+
+<div class="winScreen" id="winScreen">
+  <h2 id="winText"></h2>
+  <button onclick="backToMenu()">Back to Menu</button>
+</div>
+
+<audio id="clickSound" src="https://assets.mixkit.co/active_storage/sfx/2568/2568-preview.mp3"></audio>
+<audio id="winSound" src="https://assets.mixkit.co/active_storage/sfx/2019/2019-preview.mp3"></audio>
+<audio id="drawSound" src="https://assets.mixkit.co/active_storage/sfx/1604/1604-preview.mp3"></audio>
+
+<script>
+let board=["","","","","","","","",""];
+let current="X";
+let gameOver=false;
+let mode="";
+let soundOn=true;
+
+const menuScreen=document.getElementById("menuScreen");
+const pvcScreen=document.getElementById("pvcScreen");
+const gameScreen=document.getElementById("gameScreen");
+const winScreen=document.getElementById("winScreen");
+const winText=document.getElementById("winText");
+const turnText=document.getElementById("turnText");
+const modeText=document.getElementById("modeText");
+const cells=document.querySelectorAll(".cell");
+
+const clickSound=document.getElementById("clickSound");
+const winSound=document.getElementById("winSound");
+const drawSound=document.getElementById("drawSound");
+
+const wins=[[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];
+
+function toggleSound(){
+  soundOn=!soundOn;
+  document.getElementById("soundToggle").innerText="🔊 Sound: "+(soundOn?"ON":"OFF");
+}
+
+function showPVCOptions(){
+  menuScreen.style.display="none";
+  pvcScreen.style.display="flex";
+}
+
+function startGame(selectedMode){
+  mode=selectedMode;
+  board=["","","","","","","","",""];
+  current="X";
+  gameOver=false;
+
+  menuScreen.style.display="none";
+  pvcScreen.style.display="none";
+  gameScreen.style.display="flex";
+  winScreen.style.display="none";
+
+  modeText.innerText="Mode: "+mode.toUpperCase();
+  turnText.innerText="Turn: "+current;
+
+  cells.forEach(c=>{
+    c.innerText="";
+    c.className="cell";
+    c.onclick=()=>cellClick(c);
+  });
+}
+
+function backToMenu(){
+  menuScreen.style.display="flex";
+  pvcScreen.style.display="none";
+  gameScreen.style.display="none";
+  winScreen.style.display="none";
+}
+
+function cellClick(cell){
+  const i=cell.dataset.i;
+  if(board[i]||gameOver) return;
+
+  if(mode==="pvp"||(mode!=="pvp"&&current==="X")){
+    makeMove(i,current);
+    if(checkEnd(current)) return;
+
+    if(mode==="easy"){ toggle(); setTimeout(easyAI,300); }
+    if(mode==="hard"){ toggle(); setTimeout(hardAI,300); }
+    if(mode==="pvp"){ toggle(); }
+  }
+}
+
+function makeMove(i,p){
+  board[i]=p;
+  cells[i].innerText=p;
+  cells[i].classList.add(p);
+  if(soundOn) clickSound.play();
+}
+
+function toggle(){
+  current=current==="X"?"O":"X";
+  turnText.innerText="Turn: "+current;
+}
+
+function checkEnd(p){
+  if(checkWin(p)){
+    highlightWin(p);
+    if(soundOn) winSound.play();
+    showWin(p+" WON 🎉");
+    return true;
+  }
+  if(board.every(c=>c!=="")){
+    if(soundOn) drawSound.play();
+    showWin("DRAW 😐");
+    return true;
+  }
+  return false;
+}
+
+function checkWin(p){
+  return wins.some(w=>w.every(i=>board[i]===p));
+}
+
+function highlightWin(p){
+  for(let w of wins){
+    if(w.every(i=>board[i]===p)){
+      w.forEach(i=>cells[i].classList.add("win"));
+      break;
+    }
+  }
+}
+
+function showWin(text){
+  gameOver=true;
+  winText.innerText=text;
+  winScreen.style.display="flex";
+}
+
+function easyAI(){
+  const empty=board.map((v,i)=>v===""?i:null).filter(v=>v!==null);
+  const i=empty[Math.floor(Math.random()*empty.length)];
+  makeMove(i,"O");
+  if(!checkEnd("O")) toggle();
+}
+
+function hardAI(){
+  for(let i=0;i<9;i++){
+    if(board[i]===""){
+      board[i]="O";
+      if(checkWin("O")){
+        board[i]="";
+        makeMove(i,"O");
+        finishAI();
+        return;
+      }
+      board[i]="";
+    }
+  }
+  for(let i=0;i<9;i++){
+    if(board[i]===""){
+      board[i]="X";
+      if(checkWin("X")){
+        board[i]="";
+        makeMove(i,"O");
+        finishAI();
+        return;
+      }
+      board[i]="";
+    }
+  }
+  easyAI();
+}
+
+function finishAI(){
+  if(!checkEnd("O")) toggle();
+}
+</script>
+
+</body>
+</html>
